@@ -7,7 +7,10 @@
 <meta name="claude:search" content="A small home page that collects self-contained browser games for phone and computer. Each game opens as its own page; the first is Rajoles, a 10 by 10 block-placement puzzle, and Revetlla is a one-tap chain-reaction game with lanterns. The page uses a cobalt blue background with a faint tile pattern and colourful game cards.">
 <meta name="theme-color" content="#23439a">
 <style>
-:root{color-scheme:light dark;--sky:light-dark(#23439a,#13255a);--card:light-dark(#f1ebde,#1f2645);--ink:light-dark(#1d2233,#eef0f8);--hole:light-dark(#ddd4c1,#2d3663)}
+:root{color-scheme:light dark;--sky:#23439a;--card:#f1ebde;--ink:#1d2233;--hole:#ddd4c1}
+/* light-dark() needs Safari 17.5+: older devices keep the light colours above */
+@supports (color:light-dark(#000,#fff)){:root{--sky:light-dark(#23439a,#13255a);--card:light-dark(#f1ebde,#1f2645);--ink:light-dark(#1d2233,#eef0f8);--hole:light-dark(#ddd4c1,#2d3663)}}
+.nojs{background:#ffc145;color:#1d2233;border-radius:12px;padding:.8rem 1rem;margin:0;font-weight:700}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;min-height:100dvh;color:#fff;font:16px/1.5 ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",system-ui,sans-serif;overflow-x:clip;
@@ -39,6 +42,7 @@ h1{margin:0 0 .3rem;font-size:clamp(36px,8vw,52px);line-height:1.05;font-weight:
   <h1>Juegos</h1>
   <p class="lead">Juegos de un solo archivo, sin instalar nada. Funcionan en el móvil y en el ordenador, y guardan tu récord en este navegador.</p>
   <div class="list" id="list"></div>
+  <noscript><p class="nojs">La vista previa de la app Archivos no ejecuta JavaScript, así que los juegos no funcionarán aquí. Ábrelos en Safari desde su enlace web: <a href="10x10/index.html">Rajoles 10×10</a> · <a href="revetlla/index.html">Revetlla</a></p></noscript>
 </main>
 <script>
 {
