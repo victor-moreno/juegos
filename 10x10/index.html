@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rajoles 10×10</title>
+<meta name="claude:search" content="Rajoles is a block-placement puzzle on a 10 by 10 board, in the style of 1010-type games. The player drags three tile-shaped pieces at a time onto the board and clears full rows or columns to score points. Pieces look like colourful hydraulic floor tiles on a cobalt blue background, and the game works with mouse or touch.">
+<meta name="theme-color" content="#23439a">
+<style>
+:root{color-scheme:light dark;
+--sky:light-dark(#23439a,#13255a);
+--slab:light-dark(#f1ebde,#1f2645);
+--hole:light-dark(#ddd4c1,#2d3663);
+--ink:light-dark(#1d2233,#eef0f8);
+--bs:min(94vw,560px,max(240px,calc(100dvh - 16rem)));
+--gap:calc(var(--bs)*.008);
+--pad:calc(var(--bs)*.022);
+--mp:calc(var(--bs)*.054)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100dvh;color:#fff;font:16px/1.4 ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",system-ui,sans-serif;overflow-x:clip;overscroll-behavior:none;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+ background-color:var(--sky);
+ background-image:radial-gradient(circle at 0 0,#ffffff12 0 24%,transparent 25%),radial-gradient(circle at 100% 0,#ffffff12 0 24%,transparent 25%),radial-gradient(circle at 0 100%,#ffffff12 0 24%,transparent 25%),radial-gradient(circle at 100% 100%,#ffffff12 0 24%,transparent 25%),radial-gradient(circle,#ffffff0d 0 11%,transparent 12%);
+ background-size:88px 88px}
+main{width:calc(var(--bs) + 2*var(--pad) + 1.5rem);max-width:100%;margin:0 auto;padding:.6rem .75rem 1rem;display:flex;flex-direction:column;gap:.7rem}
+a{color:#fff}
+.back{font-size:14px;text-decoration:none;opacity:.85;display:inline-flex;align-items:center;min-height:32px}
+.back:hover{opacity:1;text-decoration:underline}
+header{display:flex;align-items:end;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(32px,8vw,46px);line-height:1.05;font-weight:800}
+h1 small{font-size:.45em;font-weight:700;opacity:.75;margin-left:.3em}
+.sc{display:flex;gap:.5rem}
+.sc div{background:#0003;border-radius:12px;padding:.3rem .8rem;text-align:right;min-width:5.2rem}
+.sc span{display:block;font-size:13px;opacity:.8}
+.sc b{font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
+.case{align-self:center;background:var(--slab);border-radius:20px;padding:var(--pad);box-shadow:0 14px 40px #0006,inset 0 -4px 0 #0002}
+#wrap{position:relative}
+#board{width:var(--bs);aspect-ratio:1;display:grid;grid-template-columns:repeat(10,1fr);gap:var(--gap);touch-action:none}
+.c{border-radius:14%;background:var(--hole);box-shadow:inset 0 2px 3px #0002}
+/* hydraulic tile look: corner quarter-circles + centre dot over the base colour */
+.f,.pv,.m i,.g i{background:
+ radial-gradient(circle at 0 0,var(--k) 0 30%,transparent 31%),radial-gradient(circle at 100% 0,var(--k) 0 30%,transparent 31%),
+ radial-gradient(circle at 0 100%,var(--k) 0 30%,transparent 31%),radial-gradient(circle at 100% 100%,var(--k) 0 30%,transparent 31%),
+ radial-gradient(circle,var(--k) 0 16%,transparent 17%),var(--c);
+ box-shadow:inset 0 -3px 0 #0003,inset 0 2px 0 #fff5}
+.pv{opacity:.5}
+.lc{filter:brightness(1.3) saturate(1.2);opacity:1}
+.clr{animation:pop .3s ease-in forwards}
+@keyframes pop{to{transform:scale(.15) rotate(45deg);opacity:0}}
+#tray{display:grid;grid-template-columns:repeat(3,1fr);width:var(--bs);height:calc(var(--bs)*.31);margin-top:var(--pad);border-top:2px dashed #8884;touch-action:none}
+.slot{display:grid;place-items:center;cursor:grab;touch-action:none}
+.m{position:relative}
+.m i{position:absolute;width:calc(var(--mp) - 2px);aspect-ratio:1;border-radius:14%}
+.slot.dim .m{opacity:.15}
+.slot.no .m{filter:grayscale(.85);opacity:.4}
+.g{position:fixed;left:0;top:0;pointer-events:none;z-index:9;will-change:transform;filter:drop-shadow(0 8px 10px #0005)}
+.g i{position:absolute;border-radius:14%}
+.over{position:absolute;inset:0;display:none;place-content:center;gap:.6rem;text-align:center;background:#13255ae0;border-radius:12px;color:#fff;padding:1rem}
+.over.on{display:grid}
+.over h2{margin:0;font-size:34px;line-height:1.05}
+.over p{margin:0;font-size:18px}
+.pop{position:absolute;left:50%;top:45%;font-weight:900;font-size:clamp(28px,9vw,48px);color:#fff;white-space:nowrap;pointer-events:none;text-shadow:0 3px 0 #0006,0 0 14px #0007;animation:up .9s ease-out forwards}
+@keyframes up{from{opacity:0;transform:translate(-50%,-30%) scale(.7)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}to{opacity:0;transform:translate(-50%,-130%)}}
+footer{display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+footer p{margin:0;font-size:14px;opacity:.85;flex:1 1 14rem}
+button{font:inherit;font-weight:800;min-height:44px;padding:0 1.3rem;border-radius:999px;border:0;background:#e2a72e;color:#1d2233;cursor:pointer;box-shadow:inset 0 -3px 0 #0003}
+button:hover{filter:brightness(1.08)}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation-duration:1ms!important}}
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../index.html">‹ Todos los juegos</a>
+  <header>
+    <h1>Rajoles<small>10×10</small></h1>
+    <div class="sc">
+      <div><span>Puntos</span><b id="score">0</b></div>
+      <div><span>Récord</span><b id="best">0</b></div>
+    </div>
+  </header>
+  <div class="case">
+    <div id="wrap">
+      <div id="board" aria-label="Tablero de 10 por 10"></div>
+      <div class="over" id="over">
+        <h2>No caben más</h2>
+        <p id="final"></p>
+        <div><button id="again">Jugar otra vez</button></div>
+      </div>
+    </div>
+    <div id="tray" aria-label="Piezas disponibles"></div>
+  </div>
+  <footer>
+    <p>Arrastra las piezas al tablero. Completa filas o columnas para limpiarlas; varias a la vez puntúan más.</p>
+    <button id="new">Nueva partida</button>
+  </footer>
+</main>
+<script>
+{
+const N = 10;
+/* [base colour, motif colour] per tile family */
+const COL = [null,
+  ['#e2a72e', '#ffffff66'], ['#c9452f', '#ffffff59'], ['#1d8a86', '#ffffff59'],
+  ['#5b8f3c', '#ffffff59'], ['#3d7fd6', '#ffffff66'], ['#d9718c', '#ffffff70'],
+  ['#7d4c9a', '#ffffff59'], ['#ece4d2', '#c9452fa0'], ['#3b3f4e', '#e2a72eb0']];
+const line = (n, v) => Array.from({length: n}, (_, i) => v ? [i, 0] : [0, i]);
+const sq = n => line(n * n).map(([, i]) => [Math.floor(i / n), i % n]);
+/* pieces: [cells as [row,col], colour, weight] */
+const P = [
+  [[[0, 0]], 6, 2],
+  [line(2), 1, 2], [line(2, 1), 1, 2],
+  [line(3), 2, 2], [line(3, 1), 2, 2],
+  [line(4), 3, 2], [line(4, 1), 3, 2],
+  [line(5), 4, 1], [line(5, 1), 4, 1],
+  [sq(2), 5, 3], [sq(3), 8, 1],
+  [[[0, 0], [1, 0], [1, 1]], 7, 1], [[[0, 0], [0, 1], [1, 0]], 7, 1],
+  [[[0, 0], [0, 1], [1, 1]], 7, 1], [[[0, 1], [1, 0], [1, 1]], 7, 1],
+  [[[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]], 9, 1], [[[0, 0], [0, 1], [0, 2], [1, 0], [2, 0]], 9, 1],
+  [[[0, 0], [0, 1], [0, 2], [1, 2], [2, 2]], 9, 1], [[[0, 2], [1, 2], [2, 0], [2, 1], [2, 2]], 9, 1]];
+const W = P.reduce((a, p) => a + p[2], 0);
+const size = p => P[p][0].reduce(([h, w], [r, c]) => [Math.max(h, r + 1), Math.max(w, c + 1)], [0, 0]);
+
+const $ = id => document.getElementById(id);
+const board = $('board'), tray = $('tray'), overEl = $('over');
+let S, best = 0, D = null, pv = [], armed = 0;
+
+const setCol = (el, k) => { el.style.setProperty('--c', COL[k][0]); el.style.setProperty('--k', COL[k][1]); };
+const rnd = () => { let x = Math.random() * W; for (let i = 0; i < P.length; i++) if ((x -= P[i][2]) < 0) return i; return 0; };
+const fits = (p, r, c, b = S.b) => P[p][0].every(([dr, dc]) => {
+  const R = r + dr, C = c + dc;
+  return R >= 0 && C >= 0 && R < N && C < N && !b[R * N + C];
+});
+const canPlace = p => { for (let i = 0; i < N * N; i++) if (fits(p, Math.floor(i / N), i % N)) return true; return false; };
+/* indices of cells in complete rows/columns */
+const full = b => {
+  const out = new Set(); let n = 0;
+  for (let i = 0; i < N; i++) {
+    const row = line(N).map(([, j]) => i * N + j), col = line(N).map(([, j]) => j * N + i);
+    for (const L of [row, col]) if (L.every(k => b[k])) { n++; L.forEach(k => out.add(k)); }
+  }
+  return {cells: [...out], n};
+};
+
+for (let i = 0; i < N * N; i++) { const d = document.createElement('div'); d.className = 'c'; board.append(d); }
+const cells = [...board.children];
+for (let k = 0; k < 3; k++) { const d = document.createElement('div'); d.className = 'slot'; d.dataset.k = k; tray.append(d); }
+const slots = [...tray.children];
+
+function save() {
+  try { localStorage.setItem('rajoles', JSON.stringify(S)); localStorage.setItem('rajoles-best', best); } catch (e) {}
+}
+function render() {
+  S.b.forEach((v, i) => {
+    const el = cells[i];
+    el.classList.remove('clr');
+    el.classList.toggle('f', !!v);
+    if (v) setCol(el, v);
+  });
+  S.t.forEach((p, k) => {
+    const sl = slots[k];
+    sl.classList.toggle('no', p >= 0 && !canPlace(p));
+    if (p < 0) { sl.innerHTML = ''; return; }
+    const [h, w] = size(p);
+    sl.innerHTML = '<div class="m" style="width:calc(var(--mp)*' + w + ');height:calc(var(--mp)*' + h + ')">' +
+      P[p][0].map(([r, c]) => '<i style="left:calc(var(--mp)*' + c + ');top:calc(var(--mp)*' + r + ')"></i>').join('') + '</div>';
+    setCol(sl.firstChild, P[p][1]);
+  });
+  $('score').textContent = S.s;
+  $('best').textContent = best;
+  overEl.classList.toggle('on', !!S.o);
+  $('final').textContent = S.s + ' puntos' + (S.s >= best && S.s > 0 ? ' · ¡nuevo récord!' : '');
+}
+function newGame() {
+  S = {b: Array(N * N).fill(0), t: [rnd(), rnd(), rnd()], s: 0, o: 0};
+  armed = 0; $('new').textContent = 'Nueva partida';
+  render(); save();
+}
+function popText(t) {
+  const d = document.createElement('div'); d.className = 'pop'; d.textContent = t;
+  d.addEventListener('animationend', () => d.remove());
+  $('wrap').append(d);
+}
+
+function clearPreview() { pv.forEach(i => cells[i].classList.remove('pv', 'lc')); pv = []; }
+function preview(p, r, c) {
+  clearPreview();
+  const b = S.b.slice();
+  for (const [dr, dc] of P[p][0]) {
+    const i = (r + dr) * N + c + dc; b[i] = 1;
+    setCol(cells[i], P[p][1]); cells[i].classList.add('pv'); pv.push(i);
+  }
+  for (const i of full(b).cells) { cells[i].classList.add('lc'); pv.push(i); }
+}
+
+function place(p, r, c, k) {
+  for (const [dr, dc] of P[p][0]) S.b[(r + dr) * N + c + dc] = P[p][1];
+  let gain = P[p][0].length;
+  const {cells: gone, n} = full(S.b);
+  gain += 10 * n * (n + 1) / 2;
+  S.s += gain;
+  S.t[k] = -1;
+  if (S.t.every(t => t < 0)) S.t = [rnd(), rnd(), rnd()];
+  if (S.s > best) best = S.s;
+  render();
+  if (n) {
+    /* animate cleared tiles, then drop them from the state */
+    gone.forEach(i => cells[i].classList.add('clr'));
+    gone.forEach(i => { S.b[i] = 0; });
+    setTimeout(render, 300);
+    popText('+' + gain + (n > 1 ? ' ×' + n : ''));
+  }
+  if (S.t.every(t => t < 0 || !canPlace(t))) {
+    S.o = 1;
+    setTimeout(render, 650);
+  }
+  save();
+}
+
+function move(e) {
+  if (!D || e.pointerId !== D.id) return;
+  const left = e.clientX - D.w * D.pitch / 2;
+  const top = D.touch ? e.clientY - D.pitch * 1.3 - D.h * D.pitch : e.clientY - D.h * D.pitch / 2;
+  D.g.style.transform = 'translate(' + left + 'px,' + top + 'px)';
+  const r = Math.round((top - D.br.top - D.pad) / D.pitch), c = Math.round((left - D.br.left - D.pad) / D.pitch);
+  if (r === D.pr && c === D.pc) return;
+  D.pr = r; D.pc = c;
+  if (fits(D.p, r, c)) { D.r = r; D.c = c; preview(D.p, r, c); }
+  else { D.r = -1; clearPreview(); }
+}
+function end(e, ok) {
+  if (!D || e.pointerId !== D.id) return;
+  const d = D; D = null;
+  d.g.remove(); d.sl.classList.remove('dim'); clearPreview();
+  if (ok && d.r >= 0) place(d.p, d.r, d.c, d.k);
+}
+tray.addEventListener('pointerdown', e => {
+  const sl = e.target.closest('.slot');
+  if (!sl || D || S.o) return;
+  const k = +sl.dataset.k, p = S.t[k];
+  if (p < 0) return;
+  e.preventDefault();
+  const br = board.getBoundingClientRect(), cs = getComputedStyle(board);
+  const gap = parseFloat(cs.columnGap) || 0;
+  const pitch = (br.width + gap) / N;
+  const [h, w] = size(p);
+  const g = document.createElement('div'); g.className = 'g';
+  g.innerHTML = P[p][0].map(([r, c]) => '<i style="left:' + c * pitch + 'px;top:' + r * pitch + 'px;width:' + (pitch - gap) + 'px;height:' + (pitch - gap) + 'px"></i>').join('');
+  setCol(g, P[p][1]);
+  document.body.append(g);
+  D = {id: e.pointerId, p, k, sl, g, br, pitch, pad: 0, h, w, touch: e.pointerType !== 'mouse', r: -1, pr: null, pc: null};
+  try { sl.setPointerCapture(e.pointerId); } catch (err) {}
+  sl.classList.add('dim');
+  move(e);
+});
+tray.addEventListener('pointermove', move);
+tray.addEventListener('pointerup', e => end(e, true));
+tray.addEventListener('pointercancel', e => end(e, false));
+tray.addEventListener('lostpointercapture', e => end(e, true));
+
+$('again').addEventListener('click', newGame);
+$('new').addEventListener('click', () => {
+  /* second tap within 3 s confirms, so a stray tap does not lose a game */
+  if (S.s === 0 || S.o || armed) return newGame();
+  armed = 1; $('new').textContent = '¿Seguro? Toca otra vez';
+  setTimeout(() => { armed = 0; $('new').textContent = 'Nueva partida'; }, 3000);
+});
+
+const valid = d => d && Array.isArray(d.b) && d.b.length === N * N && Array.isArray(d.t) && d.t.length === 3 && d.t.every(t => t < P.length);
+function start(d) {
+  try { best = +localStorage.getItem('rajoles-best') || 0; } catch (e) {}
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('rajoles')); } catch (e) {}
+  const g = valid(d) ? d : valid(saved) ? saved : null;
+  if (!g || g.o) return newGame();
+  S = g; best = Math.max(best, S.s); render();
+}
+window.claude?.hot?.snapshot(() => S);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
