@@ -9,5 +9,6 @@ Jugar: https://victor-moreno.github.io/juegos/
 - **Rajoles 10×10** (`10x10/`): coloca piezas en un tablero de 10×10 y limpia filas y columnas.
 - **Revetlla** (`revetlla/`): una sola chispa por nivel; provoca la reacción en cadena más larga entre los farolillos.
 - **Sudoku** (`sudoku/`): sudokus difíciles generados al momento, con solución única y clasificados por la técnica que exigen (Difícil, Muy difícil, Diabólico). Candidatos automáticos, borrado de candidatos al poner una cifra, deshacer y marcado de errores opcional.
+- **Gemelas** (`gemelas/`): empareja baldosas hexagonales idénticas, algunas giradas, lo más rápido posible. Diseños generados con contraste mínimo 3:1 entre fondo y dibujo.
 
 Cada juego es un `index.html` autocontenido. El récord se guarda en el navegador (localStorage).
