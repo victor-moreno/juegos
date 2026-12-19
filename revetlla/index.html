@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Revetlla</title>
+<meta name="claude:search" content="Revetlla is a one-tap chain-reaction arcade game set on a festival night over a city's rooftops. Coloured lanterns drift across the sky; the player taps once to set off a spark, and every lantern it touches bursts and lights the next ones, in the style of chain-reaction games like Boomshine. Each level asks for a bigger chain, with three lives, sound and a saved record, on a deep plum night sky.">
+<meta name="theme-color" content="#2b1031">
+<style>
+:root{color-scheme:dark;--sky:#2b1031;--roof:#160817;--gold:#ffc145}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100dvh;background:var(--roof);color:#fff;font:16px/1.4 ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",system-ui,sans-serif;overflow-x:clip;overscroll-behavior:none;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{max-width:780px;margin:0 auto;padding:.6rem .75rem 1rem;display:flex;flex-direction:column;gap:.6rem}
+a{color:#fff}
+.back{font-size:14px;text-decoration:none;opacity:.85;display:inline-flex;align-items:center;min-height:32px}
+.back:hover{opacity:1;text-decoration:underline}
+header{display:flex;align-items:end;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(32px,8vw,46px);line-height:1.05;font-weight:800;color:var(--gold)}
+.sc{display:flex;gap:.5rem}
+.sc div{background:#ffffff14;border-radius:12px;padding:.3rem .8rem;text-align:right;min-width:4.6rem}
+.sc span{display:block;font-size:13px;opacity:.75}
+.sc b{font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
+#stage{position:relative;height:clamp(340px,calc(100dvh - 12.5rem),900px);border-radius:20px;overflow:hidden;background:var(--sky);box-shadow:0 14px 40px #0008;touch-action:none;cursor:crosshair}
+canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.6rem .9rem;font-size:15px;pointer-events:none;text-shadow:0 1px 3px #000}
+#hud b{font-size:18px}
+#hud .ok{color:var(--gold)}
+.lives{display:flex;gap:5px}
+.lives i{width:12px;height:12px;border-radius:50%;border:2px solid var(--gold)}
+.lives i.on{background:var(--gold)}
+.over{position:absolute;inset:0;display:none;place-content:center;justify-items:center;gap:.7rem;text-align:center;background:#1a0820c4;padding:1.2rem}
+.over.on{display:grid}
+.over h2{margin:0;font-size:clamp(30px,8vw,42px);line-height:1.05;color:var(--gold)}
+.over p{margin:0;font-size:17px;max-width:30ch}
+.btns{display:flex;gap:.6rem;flex-wrap:wrap;justify-content:center}
+footer{display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+footer p{margin:0;font-size:14px;opacity:.8;flex:1 1 16rem}
+button{font:inherit;font-weight:800;min-height:44px;padding:0 1.3rem;border-radius:999px;border:0;background:var(--gold);color:#2b1031;cursor:pointer;box-shadow:inset 0 -3px 0 #0003}
+button.alt{background:#ffffff1f;color:#fff}
+button:hover{filter:brightness(1.08)}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../index.html">‹ Todos los juegos</a>
+  <header>
+    <h1>Revetlla</h1>
+    <div class="sc">
+      <div><span>Nivel</span><b id="lv">1</b></div>
+      <div><span>Puntos</span><b id="sc">0</b></div>
+      <div><span>Récord</span><b id="best">0</b></div>
+    </div>
+  </header>
+  <div id="stage">
+    <canvas id="cv" aria-label="Cielo nocturno con farolillos"></canvas>
+    <div id="hud"><span id="goal"></span><span class="lives" id="lives"></span></div>
+    <div class="over on" id="ov">
+      <h2 id="ovt">Revetlla</h2>
+      <p id="ovp">Tienes una sola chispa por nivel. Tócala donde quieras: los farolillos que roce estallan y encienden a los de al lado.</p>
+      <div class="btns"><button id="ovb">Empezar</button><button class="alt" id="ovn" hidden>Nueva partida</button></div>
+    </div>
+  </div>
+  <footer>
+    <p>Cuanto más larga la cadena, más vale cada farolillo. Los dorados estallan más grandes.</p>
+    <button class="alt" id="snd">Sonido: sí</button>
+  </footer>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
+const COLS = ['#ff5d73', '#ffd166', '#5ee6c8', '#7cb7ff', '#ff9f43', '#c48bff', '#f4f1ea'];
+const GOLD = '#ffc145';
+const GROW = .3, HOLD = 1, SHRINK = .35, LIFE = GROW + HOLD + SHRINK;
+
+let W = 0, H = 0, M = 1;
+let G = {lv: 1, sc: 0, li: 3};
+let best = 0, sound = true, ac = null;
+let dots = [], booms = [], parts = [], stars = [], roofs = [];
+let phase = 'intro', shown = 0, caught = 0, goal = 0, total = 0, chain = 0, startScore = 0, pings = 0;
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+const save = () => { try { localStorage.setItem('revetlla', JSON.stringify(G)); localStorage.setItem('revetlla-best', best); localStorage.setItem('revetlla-snd', sound ? 1 : 0); } catch (e) {} };
+
+/* scenery is regenerated on resize so it always fits the stage */
+function scenery() {
+  stars = Array.from({length: Math.round(W * H / 4000)}, () => ({x: rnd(0, W), y: rnd(0, H * .8), r: rnd(.4, 1.4), p: rnd(0, 6)}));
+  roofs = []; let x = 0;
+  while (x < W) {
+    const w = rnd(.06, .16) * W, h = rnd(.05, .14) * H;
+    roofs.push([x, w, h, Math.random() < .15]);
+    x += w;
+  }
+}
+function resize() {
+  const r = stage.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const sx = W ? r.width / W : 1, sy = H ? r.height / H : 1;
+  for (const o of [...dots, ...booms, ...parts]) { o.x *= sx; o.y *= sy; if (o.vx !== undefined) { o.vx *= sx; o.vy *= sy; } }
+  const first = !W;
+  W = r.width; H = r.height; M = Math.min(W, H);
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = W * dpr; cv.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  scenery();
+  /* stage had no size when the level was laid out: lay it out again */
+  if (first && dots.length) setup();
+}
+const ro = new ResizeObserver(resize);
+ro.observe(stage);
+
+function hud() {
+  $('lv').textContent = G.lv; $('sc').textContent = G.sc; $('best').textContent = best;
+  $('goal').innerHTML = 'Enciende <b>' + goal + '</b> de ' + total + ' · <span class="' + (caught >= goal ? 'ok' : '') + '">llevas <b>' + caught + '</b></span>';
+  $('lives').innerHTML = [0, 1, 2].map(i => '<i class="' + (i < G.li ? 'on' : '') + '"></i>').join('');
+}
+function setup() {
+  total = Math.min(60, 8 + 4 * G.lv);
+  goal = Math.min(total - 1, Math.round(total * Math.min(.85, .12 + .06 * G.lv)));
+  const sp = M * Math.min(.22, .1 + .01 * G.lv), r = M * .02;
+  const golden = G.lv >= 7 ? 2 : G.lv >= 3 ? 1 : 0;
+  dots = Array.from({length: total}, (_, i) => {
+    const a = rnd(0, 2 * Math.PI), s = sp * rnd(.6, 1.2);
+    return {x: rnd(r, W - r), y: rnd(r + 40, H * .85), vx: Math.cos(a) * s, vy: Math.sin(a) * s, c: i < golden ? GOLD : COLS[i % COLS.length], big: i < golden};
+  });
+  booms = []; parts = []; caught = 0; chain = 0; startScore = G.sc;
+  hud();
+}
+function overlay(t, p, b, showNew) {
+  $('ovt').textContent = t; $('ovp').textContent = p; $('ovb').textContent = b;
+  $('ovn').hidden = !showNew; $('ov').classList.add('on');
+}
+
+/* tiny synth: rising pentatonic notes as the chain grows */
+function audio() {
+  if (!sound) return;
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {}
+}
+function note(n, type) {
+  if (!ac || !sound || pings > 3) return;
+  pings++;
+  const i = Math.min(n, 24), semi = [0, 2, 4, 7, 9][i % 5] + 12 * Math.floor(i / 5);
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+  o.type = type || 'triangle'; o.frequency.value = 330 * Math.pow(2, semi / 12);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .4);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + .45);
+}
+
+function burst(x, y, c, n) {
+  for (let i = 0; i < n && parts.length < 700; i++) {
+    const a = rnd(0, 2 * Math.PI), s = M * rnd(.25, .75);
+    parts.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, c, t: 0, l: rnd(.6, 1.1)});
+  }
+}
+const radius = b => {
+  const R = M * .11 * (b.big ? 1.7 : 1), t = b.t;
+  return t < GROW ? R * t / GROW : t < GROW + HOLD ? R : R * Math.max(0, 1 - (t - GROW - HOLD) / SHRINK);
+};
+
+function endLevel() {
+  const ok = caught >= goal;
+  if (ok) {
+    const all = caught === total, bonus = all ? 50 * G.lv : 0;
+    G.sc += bonus; G.lv++;
+    best = Math.max(best, G.sc);
+    phase = 'result';
+    overlay(all ? '¡Todos!' : '¡Superado!', caught + ' de ' + total + ' farolillos' + (all ? ' · bonus +' + bonus : '') + '.', 'Nivel ' + G.lv);
+  } else {
+    G.sc = startScore; G.li--;
+    if (G.li <= 0) {
+      phase = 'over';
+      overlay('Fin de la verbena', 'Llegaste al nivel ' + G.lv + ' con ' + G.sc + ' puntos.' + (G.sc >= best && G.sc > 0 ? ' ¡Nuevo récord!' : ''), 'Otra vez');
+      G = {lv: 1, sc: 0, li: 3};
+    } else {
+      phase = 'result';
+      overlay('Casi', 'Encendiste ' + caught + ' y necesitabas ' + goal + '. Te quedan ' + G.li + (G.li === 1 ? ' vida.' : ' vidas.'), 'Reintentar');
+    }
+  }
+  hud(); save();
+}
+
+function update(dt) {
+  const r = M * .02;
+  for (const d of dots) {
+    d.x += d.vx * dt; d.y += d.vy * dt;
+    if (d.x < r && d.vx < 0 || d.x > W - r && d.vx > 0) d.vx *= -1;
+    if (d.y < r && d.vy < 0 || d.y > H - r && d.vy > 0) d.vy *= -1;
+  }
+  for (const b of booms) b.t += dt;
+  /* every live burst ignites any lantern it touches, which becomes a burst itself */
+  for (const b of booms) {
+    const R = radius(b);
+    if (R <= 0) continue;
+    for (let i = dots.length - 1; i >= 0; i--) {
+      const d = dots[i];
+      if ((d.x - b.x) ** 2 + (d.y - b.y) ** 2 < (R + r) ** 2) {
+        dots.splice(i, 1);
+        caught++; chain++;
+        G.sc += 10 * chain;
+        booms.push({x: d.x, y: d.y, c: d.c, big: d.big, t: 0});
+        burst(d.x, d.y, d.c, d.big ? 30 : 16);
+        note(chain);
+      }
+    }
+  }
+  booms = booms.filter(b => b.t < LIFE);
+  for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += M * .7 * dt; p.vx *= .985; }
+  parts = parts.filter(p => p.t < p.l);
+  if (caught !== shown) { shown = caught; hud(); }
+  if (phase === 'boom' && !booms.length) endLevel();
+}
+
+function draw(now) {
+  ctx.fillStyle = '#2b1031'; ctx.fillRect(0, 0, W, H);
+  for (const s of stars) {
+    ctx.globalAlpha = .35 + .3 * Math.sin(now / 900 + s.p);
+    ctx.fillStyle = '#fff'; ctx.fillRect(s.x, s.y, s.r, s.r);
+  }
+  ctx.globalAlpha = 1; ctx.fillStyle = '#160817';
+  ctx.beginPath(); ctx.moveTo(0, H);
+  for (const [x, w, h, tower] of roofs) {
+    ctx.lineTo(x, H - h); ctx.lineTo(x + w * .5, H - h - w * .25); ctx.lineTo(x + w, H - h);
+  }
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  /* bell towers drawn apart so they don't break the roofline path */
+  for (const [x, w, h, tower] of roofs) if (tower) ctx.fillRect(x + w * .35, H - h - w * .9, w * .3, w);
+  const r = M * .02;
+  for (const b of booms) {
+    const R = radius(b);
+    if (R <= 0) continue;
+    ctx.globalAlpha = .26; ctx.fillStyle = b.c;
+    ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fill();
+    ctx.globalAlpha = .9; ctx.strokeStyle = b.c; ctx.lineWidth = 2; ctx.stroke();
+  }
+  for (const d of dots) {
+    ctx.globalAlpha = .2; ctx.fillStyle = d.c;
+    ctx.beginPath(); ctx.arc(d.x, d.y, r * (d.big ? 2.8 : 2.1), 0, 7); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(d.x, d.y, r, 0, 7); ctx.fill();
+    if (d.big) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(d.x, d.y, r * 1.5, 0, 7); ctx.stroke(); }
+  }
+  for (const p of parts) {
+    ctx.globalAlpha = Math.max(0, 1 - p.t / p.l); ctx.fillStyle = p.c;
+    ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+  }
+  ctx.globalAlpha = 1;
+}
+
+let last = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000 || 0);
+  last = now; pings = 0;
+  if (W) { update(dt); draw(now); }
+  requestAnimationFrame(frame);
+}
+
+stage.addEventListener('pointerdown', e => {
+  if (phase !== 'aim' || e.target.closest('.over')) return;
+  e.preventDefault();
+  audio();
+  const rc = cv.getBoundingClientRect();
+  booms.push({x: e.clientX - rc.left, y: e.clientY - rc.top, c: '#ffffff', big: false, t: 0});
+  note(0, 'sine');
+  phase = 'boom';
+});
+$('ovb').addEventListener('click', () => {
+  audio();
+  $('ov').classList.remove('on');
+  setup(); phase = 'aim';
+});
+$('ovn').addEventListener('click', () => {
+  G = {lv: 1, sc: 0, li: 3}; save();
+  $('ov').classList.remove('on');
+  setup(); phase = 'aim';
+});
+$('snd').addEventListener('click', () => {
+  sound = !sound; $('snd').textContent = 'Sonido: ' + (sound ? 'sí' : 'no');
+  if (sound) audio();
+  save();
+});
+
+const valid = d => d && d.lv >= 1 && d.li >= 1 && d.li <= 3 && d.sc >= 0;
+function start(d) {
+  try {
+    best = +localStorage.getItem('revetlla-best') || 0;
+    sound = localStorage.getItem('revetlla-snd') !== '0';
+    const s = JSON.parse(localStorage.getItem('revetlla'));
+    if (valid(d)) G = d; else if (valid(s)) G = s;
+  } catch (e) { if (valid(d)) G = d; }
+  $('snd').textContent = 'Sonido: ' + (sound ? 'sí' : 'no');
+  resize(); setup();
+  /* resuming: dots drift behind the overlay until the player continues */
+  if (G.lv > 1 || G.sc > 0) overlay('Nivel ' + G.lv, 'Tienes ' + G.sc + ' puntos y ' + G.li + (G.li === 1 ? ' vida.' : ' vidas.'), 'Seguir', true);
+  requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot(() => G);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

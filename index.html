@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Juegos</title>
-<meta name="claude:search" content="A small home page that collects self-contained browser games for phone and computer. Each game opens as its own page; the first is Rajoles, a 10 by 10 block-placement puzzle. The page uses a cobalt blue background with a faint tile pattern and colourful game cards.">
+<meta name="claude:search" content="A small home page that collects self-contained browser games for phone and computer. Each game opens as its own page; the first is Rajoles, a 10 by 10 block-placement puzzle, and Revetlla is a one-tap chain-reaction game with lanterns. The page uses a cobalt blue background with a faint tile pattern and colourful game cards.">
 <meta name="theme-color" content="#23439a">
 <style>
 :root{color-scheme:light dark;--sky:light-dark(#23439a,#13255a);--card:light-dark(#f1ebde,#1f2645);--ink:light-dark(#1d2233,#eef0f8);--hole:light-dark(#ddd4c1,#2d3663)}
@@ -27,6 +27,7 @@ h1{margin:0 0 .3rem;font-size:clamp(36px,8vw,52px);line-height:1.05;font-weight:
  radial-gradient(circle at 0 0,var(--k) 0 30%,transparent 31%),radial-gradient(circle at 100% 0,var(--k) 0 30%,transparent 31%),
  radial-gradient(circle at 0 100%,var(--k) 0 30%,transparent 31%),radial-gradient(circle at 100% 100%,var(--k) 0 30%,transparent 31%),
  radial-gradient(circle,var(--k) 0 16%,transparent 17%),var(--c);box-shadow:inset 0 -2px 0 #0003}
+.art{display:block;width:100%;aspect-ratio:1;border-radius:12px}
 .card h2{margin:.9rem 0 .1rem;font-size:24px;line-height:1.1}
 .card p{margin:0 0 .8rem;font-size:15px;opacity:.8}
 .go{display:inline-flex;align-items:center;min-height:44px;padding:0 1.3rem;border-radius:999px;background:#e2a72e;color:#1d2233;font-weight:800;box-shadow:inset 0 -3px 0 #0003}
@@ -43,15 +44,23 @@ h1{margin:0 0 .3rem;font-size:clamp(36px,8vw,52px);line-height:1.05;font-weight:
 {
 const COL = {1: ['#e2a72e', '#ffffff66'], 2: ['#c9452f', '#ffffff59'], 3: ['#1d8a86', '#ffffff59'], 4: ['#5b8f3c', '#ffffff59'],
   5: ['#3d7fd6', '#ffffff66'], 6: ['#d9718c', '#ffffff70'], 7: ['#7d4c9a', '#ffffff59'], 8: ['#ece4d2', '#c9452fa0'], 9: ['#3b3f4e', '#e2a72eb0']};
-/* each game: link, name, blurb and a 10x10 picture (digits = tile colours) */
+/* 10x10 tile picture from a string of digits (digit = tile colour) */
+const tiles = pic => '<div class="mini" aria-hidden="true">' +
+  [...pic].map(d => d === '0' ? '<i></i>' : '<i class="f" style="--c:' + COL[d][0] + ';--k:' + COL[d][1] + '"></i>').join('') + '</div>';
+/* night sky with bursts and lanterns over rooftops */
+const night = '<svg class="art" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#2b1031"/>' +
+  [[30, 38, 16, '#ff5d73'], [52, 30, 12, '#ffd166'], [44, 52, 10, '#5ee6c8'], [66, 46, 20, '#ffc145']].map(([x, y, r, c]) =>
+    '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + c + '" fill-opacity=".25" stroke="' + c + '" stroke-width="1"/>').join('') +
+  [[14, 18, '#7cb7ff'], [82, 20, '#c48bff'], [20, 66, '#ff9f43'], [88, 70, '#f4f1ea'], [60, 14, '#5ee6c8'], [8, 44, '#ffd166']].map(([x, y, c]) =>
+    '<circle cx="' + x + '" cy="' + y + '" r="4.5" fill="' + c + '" fill-opacity=".2"/><circle cx="' + x + '" cy="' + y + '" r="2" fill="' + c + '"/>').join('') +
+  '<path d="M0 100V84l8-4 8 4v-3l7-4 7 4v5l9-5 9 5V70h5v12l6-3 8 3v-6l9-5 9 5v8l7-4 8 4v16z" fill="#160817"/></svg>';
 const GAMES = [
   {href: '10x10/index.html', name: 'Rajoles 10×10', text: 'Coloca baldosas en un tablero de 10×10 y limpia filas y columnas.',
-   pic: '1100000444' + '1100000000' + '0006000770' + '0000000700' + '2220000000' + '0000005588' + '0300005588' + '0300990000' + '0300900000' + '0300900000'}
+   art: tiles('1100000444' + '1100000000' + '0006000770' + '0000000700' + '2220000000' + '0000005588' + '0300005588' + '0300990000' + '0300900000' + '0300900000')},
+  {href: 'revetlla/index.html', name: 'Revetlla', text: 'Una sola chispa por nivel: provoca la reacción en cadena más larga entre los farolillos.', art: night}
 ];
 document.getElementById('list').innerHTML = GAMES.map(g =>
-  '<a class="card" href="' + g.href + '"><div class="mini" aria-hidden="true">' +
-  [...g.pic].map(d => d === '0' ? '<i></i>' : '<i class="f" style="--c:' + COL[d][0] + ';--k:' + COL[d][1] + '"></i>').join('') +
-  '</div><h2>' + g.name + '</h2><p>' + g.text + '</p><span class="go">Jugar</span></a>').join('');
+  '<a class="card" href="' + g.href + '">' + g.art + '<h2>' + g.name + '</h2><p>' + g.text + '</p><span class="go">Jugar</span></a>').join('');
 }
 </script>
 </body>
