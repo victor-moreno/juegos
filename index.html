@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Juegos</title>
-<meta name="claude:search" content="A small home page that collects self-contained browser games for phone and computer. Each game opens as its own page; the first is Rajoles, a 10 by 10 block-placement puzzle, and Revetlla is a one-tap chain-reaction game with lanterns. The page uses a cobalt blue background with a faint tile pattern and colourful game cards.">
+<meta name="claude:search" content="A small home page that collects self-contained browser games for phone and computer. Each game opens as its own page; the first is Rajoles, a 10 by 10 block-placement puzzle, Revetlla is a one-tap chain-reaction game with lanterns, and Sudoku offers hard rated puzzles with pencil marks. The page uses a cobalt blue background with a faint tile pattern and colourful game cards.">
 <meta name="theme-color" content="#23439a">
 <style>
 :root{color-scheme:light dark;--sky:#23439a;--card:#f1ebde;--ink:#1d2233;--hole:#ddd4c1}
@@ -42,7 +42,7 @@ h1{margin:0 0 .3rem;font-size:clamp(36px,8vw,52px);line-height:1.05;font-weight:
   <h1>Juegos</h1>
   <p class="lead">Juegos de un solo archivo, sin instalar nada. Funcionan en el móvil y en el ordenador, y guardan tu récord en este navegador.</p>
   <div class="list" id="list"></div>
-  <noscript><p class="nojs">La vista previa de la app Archivos no ejecuta JavaScript, así que los juegos no funcionarán aquí. Ábrelos en Safari desde su enlace web: <a href="10x10/index.html">Rajoles 10×10</a> · <a href="revetlla/index.html">Revetlla</a></p></noscript>
+  <noscript><p class="nojs">La vista previa de la app Archivos no ejecuta JavaScript, así que los juegos no funcionarán aquí. Ábrelos en Safari desde su enlace web: <a href="10x10/index.html">Rajoles 10×10</a> · <a href="revetlla/index.html">Revetlla</a> · <a href="sudoku/index.html">Sudoku</a></p></noscript>
 </main>
 <script>
 {
@@ -58,10 +58,20 @@ const night = '<svg class="art" viewBox="0 0 100 100" aria-hidden="true"><rect w
   [[14, 18, '#7cb7ff'], [82, 20, '#c48bff'], [20, 66, '#ff9f43'], [88, 70, '#f4f1ea'], [60, 14, '#5ee6c8'], [8, 44, '#ffd166']].map(([x, y, c]) =>
     '<circle cx="' + x + '" cy="' + y + '" r="4.5" fill="' + c + '" fill-opacity=".2"/><circle cx="' + x + '" cy="' + y + '" r="2" fill="' + c + '"/>').join('') +
   '<path d="M0 100V84l8-4 8 4v-3l7-4 7 4v5l9-5 9 5V70h5v12l6-3 8 3v-6l9-5 9 5v8l7-4 8 4v16z" fill="#160817"/></svg>';
+/* small sudoku: a few givens and one cell of pencil marks */
+const sudo = (() => {
+  const giv = {0: 8, 4: 3, 11: 6, 13: 7, 21: 9, 23: 2, 30: 5, 40: 7, 48: 4, 57: 1, 64: 3, 67: 6, 72: 9, 80: 2};
+  let t = '<svg class="art" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#f8f4ea"/><rect x="11" y="11" width="11" height="11" fill="#ffd77a"/>';
+  for (let k = 1; k < 9; k++) t += '<path d="M' + k * 11.11 + ' 0V100M0 ' + k * 11.11 + 'H100" stroke="#1d2233" stroke-width="' + (k % 3 ? .4 : 1.6) + '"/>';
+  for (const [i, d] of Object.entries(giv)) t += '<text x="' + (i % 9 * 11.11 + 5.55) + '" y="' + (Math.floor(i / 9) * 11.11 + 8.6) + '" font-size="8" font-weight="800" text-anchor="middle" fill="#1d2233">' + d + '</text>';
+  [[1, 13.5, 15.5], [4, 20, 15.5], [5, 13.5, 21.5]].forEach(([d, x, y]) => { t += '<text x="' + x + '" y="' + y + '" font-size="3.6" fill="#6b6658">' + d + '</text>'; });
+  return t + '<text x="27.8" y="19.7" font-size="8" font-weight="500" text-anchor="middle" fill="#2453c4">5</text></svg>';
+})();
 const GAMES = [
   {href: '10x10/index.html', name: 'Rajoles 10×10', text: 'Coloca baldosas en un tablero de 10×10 y limpia filas y columnas.',
    art: tiles('1100000444' + '1100000000' + '0006000770' + '0000000700' + '2220000000' + '0000005588' + '0300005588' + '0300990000' + '0300900000' + '0300900000')},
-  {href: 'revetlla/index.html', name: 'Revetlla', text: 'Una sola chispa por nivel: provoca la reacción en cadena más larga entre los farolillos.', art: night}
+  {href: 'revetlla/index.html', name: 'Revetlla', text: 'Una sola chispa por nivel: provoca la reacción en cadena más larga entre los farolillos.', art: night},
+  {href: 'sudoku/index.html', name: 'Sudoku', text: 'Sudokus difíciles de verdad, con candidatos automáticos y deshacer.', art: sudo}
 ];
 document.getElementById('list').innerHTML = GAMES.map(g =>
   '<a class="card" href="' + g.href + '">' + g.art + '<h2>' + g.name + '</h2><p>' + g.text + '</p><span class="go">Jugar</span></a>').join('');
