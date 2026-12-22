@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mahjong</title>
+<meta name="claude:search" content="Classic 144-tile Mahjong Solitaire game in a single self-contained HTML file. Generates guaranteed-solvable deals across three classic layouts (Tortuga, Torre, Puente) with authentic Circles, Bamboo, Characters, Winds, Dragons, Flowers and Seasons tiles in stacked 3D ivory styling. Includes unlimited undo, hints, tile shuffle, optional highlight of free tiles, subtle wood-clack sound effects, timer, and saved progress and best times in localStorage.">
+<meta name="theme-color" content="#23439a">
+<style>
+:root{color-scheme:light dark;
+--sky:#23439a;--tbl:#134a4e;--tbl2:#0b2d33;--gold:#e2a72e;
+--tw:48px;--th:62px;--dx:4px;--dy:5px}
+/* light-dark() needs Safari 17.5+: older devices keep the light colours above */
+@supports (color:light-dark(#000,#fff)){:root{
+--sky:light-dark(#23439a,#13255a);--tbl:light-dark(#134a4e,#0e3a3e);--tbl2:light-dark(#0b2d33,#072126)}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100dvh;color:#fff;font:16px/1.4 ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",system-ui,sans-serif;overflow-x:clip;overscroll-behavior:none;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+ background-color:var(--sky);
+ background-image:radial-gradient(circle at 0 0,#ffffff12 0 24%,transparent 25%),radial-gradient(circle at 100% 0,#ffffff12 0 24%,transparent 25%),radial-gradient(circle at 0 100%,#ffffff12 0 24%,transparent 25%),radial-gradient(circle at 100% 100%,#ffffff12 0 24%,transparent 25%),radial-gradient(circle,#ffffff0d 0 11%,transparent 12%);
+ background-size:88px 88px}
+.nojs{background:#ffc145;color:#1d2233;border-radius:12px;padding:.8rem 1rem;margin:0;font-weight:700}
+main{max-width:920px;margin:0 auto;padding:.5rem .65rem 1rem;display:flex;flex-direction:column;gap:.55rem}
+a{color:#fff}
+.back{font-size:14px;text-decoration:none;opacity:.85;display:inline-flex;align-items:center;min-height:30px}
+.back:hover{opacity:1;text-decoration:underline}
+header{display:flex;align-items:end;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+.title{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(30px,7.5vw,44px);line-height:1.05;font-weight:800}
+.mode-tag{font-size:13px;font-weight:700;padding:.15rem .55rem;border-radius:999px;background:#ffffff22;opacity:.92}
+.info{display:flex;gap:.45rem}
+.info div{background:#0003;border-radius:12px;padding:.28rem .7rem;text-align:right;min-width:4.1rem}
+.info span{display:block;font-size:12px;opacity:.8}
+.info b{font-size:19px;line-height:1.15;font-variant-numeric:tabular-nums}
+
+#wrap{position:relative;height:clamp(400px,calc(100dvh - 14.2rem),700px);
+ background:radial-gradient(ellipse at 50% 24%,#ffffff18,transparent 68%),linear-gradient(180deg,var(--tbl),var(--tbl2));
+ border-radius:20px;box-shadow:0 14px 40px #0006,inset 0 0 0 2px #e2a72e36,inset 0 -4px 0 #0004;overflow:hidden}
+#board{position:absolute;inset:0;touch-action:manipulation}
+
+/* selected tile status pill (helpful on small screens & for learning tile names) */
+#selBar{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);z-index:8500;display:none;align-items:center;gap:.4rem;
+ background:#0b242ae6;border:1px solid #ffffff2b;border-radius:10px;padding:.18rem .6rem .18rem .28rem;
+ font-size:12.5px;font-weight:700;pointer-events:none;white-space:nowrap;box-shadow:0 4px 14px #0006}
+#selBar.on{display:flex}
+#selBar svg{width:20px;height:25px;background:#faf5e8;border-radius:3px;flex:none}
+
+/* 3D stacked mahjong tiles */
+.tile{position:absolute;width:var(--tw);height:var(--th);padding:0;border:0;min-height:0;
+ border-radius:calc(var(--tw)*.13);background:var(--face,#f8f3e6);cursor:pointer;
+ box-shadow:
+  inset 0 1px 0 #ffffffdd,
+  inset 0 0 0 1px #d6ccb6,
+  calc(var(--dx)*.35) calc(var(--dy)*.35) 0 #e0d4bc,
+  calc(var(--dx)*.7) calc(var(--dy)*.7) 0 #267859,
+  var(--dx) var(--dy) 0 #18553e,
+  calc(var(--dx)*1.3) calc(var(--dy)*1.5) calc(var(--tw)*.18) #00000059}
+.tile svg{display:block;width:100%;height:100%;pointer-events:none}
+.tile.z0{--face:#f3ecda}.tile.z1{--face:#f7f1e2}.tile.z2{--face:#faf5e9}.tile.z3{--face:#fdfaf1}.tile.z4{--face:#fffdf8}
+.tile.free:hover{filter:brightness(1.04)}
+#board.dim .tile.locked{filter:brightness(.77) saturate(.75)}
+.tile.locked{cursor:default}
+.tile.sel{
+ transform:translate(calc(var(--dx)*-.35),calc(var(--dy)*-.45));
+ box-shadow:
+  inset 0 0 0 2px #ffd166,
+  0 0 0 2.5px #ffd166,
+  0 0 18px #ffd166cc,
+  calc(var(--dx)*.7) calc(var(--dy)*.7) 0 #267859,
+  var(--dx) var(--dy) 0 #18553e,
+  calc(var(--dx)*1.5) calc(var(--dy)*1.8) calc(var(--tw)*.22) #00000075!important}
+.tile.hint{
+ box-shadow:
+  inset 0 0 0 2px #ffd166,
+  0 0 0 3px #ffd166,
+  0 0 22px #ffd166dd,
+  calc(var(--dx)*.7) calc(var(--dy)*.7) 0 #267859,
+  var(--dx) var(--dy) 0 #18553e!important}
+.tile.no{animation:shake .28s}
+@keyframes shake{25%{margin-left:-3px}50%{margin-left:3px}75%{margin-left:-2px}}
+.tile.pop{animation:popOut .22s ease-in forwards;pointer-events:none}
+@keyframes popOut{40%{transform:scale(1.08);opacity:1}100%{transform:scale(.45);opacity:0}}
+
+.toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#13255ae8;color:#fff;
+ padding:.45rem 1rem;border-radius:999px;font-size:14px;font-weight:700;pointer-events:none;z-index:9500;
+ white-space:nowrap;box-shadow:0 6px 18px #0006;animation:fadeToast 1.7s ease forwards}
+@keyframes fadeToast{0%{opacity:0;transform:translate(-50%,8px)}12%,78%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-6px)}}
+
+/* overlays */
+.over{position:absolute;inset:0;display:none;place-content:center;justify-items:center;gap:.75rem;
+ text-align:center;background:#0d2538ea;color:#fff;padding:1.2rem;z-index:9600}
+.over.on{display:grid}
+.over h2{margin:0;font-size:clamp(28px,7vw,40px);line-height:1.05}
+.over p{margin:0;font-size:16px;max-width:34ch;opacity:.92}
+.choices{display:grid;gap:.5rem;width:min(100%,21.5rem)}
+.choices button{display:grid;text-align:left;padding:.55rem 1rem;border-radius:14px;line-height:1.25}
+.choices small{font-weight:500;font-size:13px;opacity:.85}
+.stats-line{font-size:13px;opacity:.8;margin-top:.1rem}
+
+/* controls & footer */
+.bar{display:flex;gap:.45rem;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.grp{display:flex;gap:.45rem;flex-wrap:wrap}
+button{font:inherit;font-weight:800;min-height:44px;padding:0 1.1rem;border-radius:999px;border:0;
+ background:var(--gold);color:#1d2233;cursor:pointer;box-shadow:inset 0 -3px 0 #0003}
+button.alt{background:#ffffff26;color:#fff}
+button.pulse{background:#ffd166;color:#1d2233}
+button:disabled{opacity:.4;cursor:default}
+button:hover:not(:disabled){filter:brightness(1.08)}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+footer{display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap}
+footer label{display:inline-flex;align-items:center;gap:.45rem;font-size:14px;cursor:pointer;min-height:36px}
+footer input{width:20px;height:20px;accent-color:#e2a72e}
+footer p{margin:0;font-size:13.5px;opacity:.82}
+
+@media (max-width:540px){
+ main{padding:.35rem .45rem .65rem;gap:.38rem}
+ header{gap:.4rem}
+ #wrap{height:clamp(340px,calc(100dvh - 18.2rem),560px);border-radius:16px}
+ .info div{padding:.2rem .5rem;min-width:3.5rem}
+ .info b{font-size:17px}
+ .bar,.grp{gap:.32rem}
+ button{min-height:40px;padding:0 .65rem;font-size:13.5px}
+ footer{gap:.35rem}
+ footer label{min-height:28px;font-size:13px}
+ footer p{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){*{animation-duration:1ms!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <noscript><p class="nojs">Este juego necesita JavaScript, y la vista previa de la app Archivos no lo ejecuta. Ábrelo en Safari desde su enlace web.</p></noscript>
+  <a class="back" href="../index.html">‹ Todos los juegos</a>
+  <header>
+    <div class="title">
+      <h1>Mahjong</h1>
+      <span class="mode-tag" id="modeTag">Tortuga</span>
+    </div>
+    <div class="info">
+      <div><span>Fichas</span><b id="left">144</b></div>
+      <div><span>Parejas</span><b id="pairs">0</b></div>
+      <div><span>Tiempo</span><b id="time">0:00</b></div>
+    </div>
+  </header>
+
+  <div id="wrap">
+    <div id="board" class="dim" aria-label="Tablero de Mahjong"></div>
+    <div id="selBar" aria-live="polite"></div>
+
+    <div class="over" id="ovNew">
+      <h2>Nueva partida</h2>
+      <div class="choices">
+        <button data-lay="tortuga">Tortuga<small>La pirámide clásica de 144 fichas</small></button>
+        <button data-lay="torre">Torre<small>Pagoda vertical, fichas más grandes en móvil</small></button>
+        <button data-lay="puente">Puente<small>Dos torres gemelas unidas por un arco</small></button>
+        <button class="alt" id="replayBoard" hidden>Reintentar este tablero<small>Vuelve al inicio del reparto actual</small></button>
+      </div>
+      <div class="stats-line" id="statsLine"></div>
+      <button class="alt" id="cancelNew">Volver a la partida</button>
+    </div>
+
+    <div class="over" id="ovDead">
+      <h2>Sin parejas libres</h2>
+      <p>No quedan movimientos disponibles en este estado. Puedes deshacer para probar otro camino o mezclar las fichas restantes.</p>
+      <div class="grp">
+        <button id="deadShuffle">Mezclar fichas</button>
+        <button class="alt" id="deadUndo">Deshacer</button>
+        <button class="alt" id="deadNew">Nueva partida</button>
+      </div>
+    </div>
+
+    <div class="over" id="ovWin">
+      <h2>¡Tablero limpio!</h2>
+      <p id="winTxt"></p>
+      <button id="winNew">Nueva partida</button>
+    </div>
+  </div>
+
+  <div class="bar">
+    <div class="grp">
+      <button class="alt" id="undo" disabled>Deshacer</button>
+      <button class="alt" id="hint">Pista</button>
+      <button class="alt" id="shuffle">Mezclar</button>
+      <button class="alt" id="snd">Sonido: sí</button>
+    </div>
+    <button id="newBtn">Nueva partida</button>
+  </div>
+  <footer>
+    <label><input type="checkbox" id="dimOpt" checked> Resaltar fichas libres</label>
+    <p>Empareja fichas libres (sin ficha encima y abiertas por izquierda o derecha). Teclado: Z deshace, P pista, M mezcla.</p>
+  </footer>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const board = $('board'), wrap = $('wrap'), selBar = $('selBar');
+
+/* === 144-tile authentic Mahjong deck ===
+   kind: 0..8 Circles 1-9, 9..17 Bamboo 1-9, 18..26 Characters 1-9,
+         27..30 Winds (E,S,O,N), 31..33 Dragons (R,G,W),
+         34..37 Flowers (group 34), 38..41 Seasons (group 35) */
+const matchGroup = k => k < 34 ? k : k < 38 ? 34 : 35;
+const CN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+const WIND_CH = ['東', '南', '西', '北'];
+const WIND_IDX = ['E', 'S', 'O', 'N'];
+const WIND_NM = ['Viento Este', 'Viento Sur', 'Viento Oeste', 'Viento Norte'];
+const DRAG_NM = ['Dragón Rojo', 'Dragón Verde', 'Dragón Blanco'];
+const FLW_NM = ['Flor · Ciruelo', 'Flor · Orquídea', 'Flor · Crisantemo', 'Flor · Bambú'];
+const SEA_NM = ['Estación · Primavera', 'Estación · Verano', 'Estación · Otoño', 'Estación · Invierno'];
+
+function tileName(k) {
+  if (k < 9) return (k + 1) + ' de Círculos';
+  if (k < 18) return (k - 8) + ' de Bambú';
+  if (k < 27) return (k - 17) + ' de Caracteres';
+  if (k < 31) return WIND_NM[k - 27];
+  if (k < 34) return DRAG_NM[k - 31];
+  if (k < 38) return FLW_NM[k - 34];
+  return SEA_NM[k - 38];
+}
+
+/* Pre-render crisp SVG faces for all 42 unique tile designs (viewBox 0 0 60 76) */
+const RED = '#c62828', GRN = '#157a4c', BLU = '#1b3d86', GLD = '#c47b0e', PNK = '#b82e6e';
+const dot = (cx, cy, r, c) =>
+  '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + c + '"/>' +
+  '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * .56).toFixed(1) + '" fill="none" stroke="#faf5e8" stroke-width="1.3"/>' +
+  '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * .22).toFixed(1) + '" fill="#faf5e8"/>';
+const stalk = (x, y, h, c) =>
+  '<rect x="' + (x - 3) + '" y="' + y + '" width="6" height="' + h + '" rx="2.6" fill="' + c + '"/>' +
+  '<line x1="' + (x - 3.3) + '" y1="' + (y + h / 2) + '" x2="' + (x + 3.3) + '" y2="' + (y + h / 2) + '" stroke="#faf5e8" stroke-width="1.5"/>';
+const corner = (txt, c) =>
+  '<text x="5.5" y="13.5" font-size="11.5" font-weight="800" fill="' + c + '" font-family="ui-rounded,system-ui,sans-serif">' + txt + '</text>';
+
+const SVG_CACHE = Array.from({length: 42}, (_, k) => {
+  let body = '';
+  if (k < 9) {
+    /* Circles 1..9 */
+    const n = k + 1;
+    body += corner(n, BLU);
+    if (n === 1) {
+      let petals = '';
+      for (let a = 0; a < 8; a++) petals += '<circle cx="30" cy="24" r="3.6" fill="' + (a % 2 ? RED : GRN) + '" transform="rotate(' + (a * 45) + ' 30 41)"/>';
+      body += '<circle cx="30" cy="41" r="20" fill="none" stroke="' + BLU + '" stroke-width="3"/>' + petals +
+        '<circle cx="30" cy="41" r="9.5" fill="' + RED + '"/><circle cx="30" cy="41" r="5" fill="none" stroke="#faf5e8" stroke-width="1.5"/>';
+    } else if (n === 2) {
+      body += dot(30, 27, 9, GRN) + dot(30, 55, 9, BLU);
+    } else if (n === 3) {
+      body += dot(18, 23, 7.5, BLU) + dot(30, 41, 7.5, RED) + dot(42, 59, 7.5, GRN);
+    } else if (n === 4) {
+      body += dot(19, 27, 8, BLU) + dot(41, 27, 8, GRN) + dot(19, 55, 8, GRN) + dot(41, 55, 8, BLU);
+    } else if (n === 5) {
+      body += dot(18, 24, 7.2, BLU) + dot(42, 24, 7.2, GRN) + dot(30, 41, 7.2, RED) + dot(18, 58, 7.2, GRN) + dot(42, 58, 7.2, BLU);
+    } else if (n === 6) {
+      body += dot(20, 22, 6.8, GRN) + dot(40, 22, 6.8, GRN) +
+        dot(20, 43, 6.8, RED) + dot(40, 43, 6.8, RED) + dot(20, 60, 6.8, RED) + dot(40, 60, 6.8, RED);
+    } else if (n === 7) {
+      body += dot(16, 20, 5.8, GRN) + dot(30, 25, 5.8, GRN) + dot(44, 30, 5.8, GRN) +
+        dot(20, 46, 6.4, RED) + dot(40, 46, 6.4, RED) + dot(20, 62, 6.4, RED) + dot(40, 62, 6.4, RED);
+    } else if (n === 8) {
+      for (const y of [20, 34, 48, 62]) body += dot(20, y, 5.8, BLU) + dot(40, y, 5.8, BLU);
+    } else {
+      const cols = [GRN, RED, BLU];
+      [22, 41, 60].forEach((y, ri) => [15, 30, 45].forEach(x => { body += dot(x, y, 6.1, cols[ri]); }));
+    }
+  } else if (k < 18) {
+    /* Bamboo 1..9 */
+    const n = k - 8;
+    body += corner(n, GRN);
+    if (n === 1) {
+      /* stylized jade/crimson bird */
+      body += '<path d="M16 58c8-1 14-6 18-13 5 3 11 4 16 1-4-4-7-8-9-13 3-4 4-9 1-13-3-3-8-2-10 2-1-3-5-4-8-2-3 2-3 6-1 9-4 5-6 12-5 19-3 3-5 6-2 10Z" fill="' + GRN + '"/>' +
+        '<path d="M24 39c5-2 10 0 13 4-4 5-10 8-16 8 0-5 1-9 3-12Z" fill="' + RED + '"/>' +
+        '<circle cx="35" cy="24" r="2.2" fill="#faf5e8"/><circle cx="35.6" cy="24" r="1" fill="#1b2030"/>' +
+        '<path d="M42 24l6-2-5 5Z" fill="' + GLD + '"/>' +
+        '<path d="M28 57v8M34 56v9M24 65h14" stroke="' + BLU + '" stroke-width="2.4" stroke-linecap="round"/>';
+    } else if (n === 2) {
+      body += stalk(30, 18, 21, BLU) + stalk(30, 44, 21, GRN);
+    } else if (n === 3) {
+      body += stalk(30, 17, 21, BLU) + stalk(19, 44, 21, GRN) + stalk(41, 44, 21, GRN);
+    } else if (n === 4) {
+      body += stalk(19, 17, 21, BLU) + stalk(41, 17, 21, GRN) + stalk(19, 44, 21, GRN) + stalk(41, 44, 21, BLU);
+    } else if (n === 5) {
+      body += stalk(16, 17, 21, GRN) + stalk(44, 17, 21, BLU) + stalk(30, 30, 21, RED) + stalk(16, 44, 21, BLU) + stalk(44, 44, 21, GRN);
+    } else if (n === 6) {
+      for (const x of [16, 30, 44]) body += stalk(x, 17, 21, GRN) + stalk(x, 44, 21, BLU);
+    } else if (n === 7) {
+      body += stalk(30, 14, 15, RED);
+      for (const x of [16, 30, 44]) body += stalk(x, 33, 15, GRN) + stalk(x, 52, 15, BLU);
+    } else if (n === 8) {
+      body += stalk(14, 16, 20, GRN) + stalk(46, 16, 20, GRN) + stalk(14, 44, 20, BLU) + stalk(46, 44, 20, BLU) +
+        '<g stroke="' + GRN + '" stroke-width="5.2" stroke-linecap="round"><line x1="21" y1="20" x2="30" y2="33"/><line x1="39" y1="20" x2="30" y2="33"/></g>' +
+        '<g stroke="' + BLU + '" stroke-width="5.2" stroke-linecap="round"><line x1="21" y1="60" x2="30" y2="47"/><line x1="39" y1="60" x2="30" y2="47"/></g>';
+    } else {
+      const cols = [GRN, RED, BLU];
+      [16, 30, 44].forEach((x, ci) => [14, 33, 52].forEach(y => { body += stalk(x, y, 15, cols[ci]); }));
+    }
+  } else if (k < 27) {
+    /* Characters 1..9 */
+    const n = k - 17;
+    body += corner(n, RED) +
+      '<text x="30" y="37" font-size="25" font-weight="800" text-anchor="middle" fill="' + BLU + '" font-family="serif">' + CN[n] + '</text>' +
+      '<text x="30" y="64" font-size="24" font-weight="800" text-anchor="middle" fill="' + RED + '" font-family="serif">萬</text>';
+  } else if (k < 31) {
+    /* Winds */
+    const wi = k - 27;
+    body += corner(WIND_IDX[wi], BLU) +
+      '<text x="30" y="54" font-size="37" font-weight="800" text-anchor="middle" fill="' + BLU + '" font-family="serif">' + WIND_CH[wi] + '</text>';
+  } else if (k === 31) {
+    /* Red Dragon */
+    body += '<text x="30" y="54" font-size="40" font-weight="900" text-anchor="middle" fill="' + RED + '" font-family="serif">中</text>';
+  } else if (k === 32) {
+    /* Green Dragon */
+    body += '<text x="30" y="54" font-size="38" font-weight="900" text-anchor="middle" fill="' + GRN + '" font-family="serif">發</text>';
+  } else if (k === 33) {
+    /* White Dragon: ornate blue frame */
+    body += '<rect x="10" y="11" width="40" height="54" rx="5" fill="none" stroke="' + BLU + '" stroke-width="3.6"/>' +
+      '<rect x="16" y="17" width="28" height="42" rx="2.5" fill="none" stroke="' + BLU + '" stroke-width="1.6" stroke-dasharray="5 3"/>' +
+      '<circle cx="10" cy="11" r="2.6" fill="' + BLU + '"/><circle cx="50" cy="11" r="2.6" fill="' + BLU + '"/>' +
+      '<circle cx="10" cy="65" r="2.6" fill="' + BLU + '"/><circle cx="50" cy="65" r="2.6" fill="' + BLU + '"/>';
+  } else if (k < 38) {
+    /* Flowers (all match each other) */
+    const fi = k - 34;
+    body += corner('✿', PNK);
+    if (fi === 0) {
+      for (let a = 0; a < 5; a++) body += '<circle cx="30" cy="29" r="7.5" fill="' + PNK + '" transform="rotate(' + (a * 72) + ' 30 43)"/>';
+      body += '<circle cx="30" cy="43" r="5.5" fill="#ffd166"/>';
+    } else if (fi === 1) {
+      for (let a = 0; a < 6; a++) body += '<ellipse cx="30" cy="28" rx="4.5" ry="11" fill="' + (a % 2 ? '#8e3b96' : PNK) + '" transform="rotate(' + (a * 60) + ' 30 43)"/>';
+      body += '<circle cx="30" cy="43" r="4.5" fill="#ffd166"/>';
+    } else if (fi === 2) {
+      for (let a = 0; a < 10; a++) body += '<ellipse cx="30" cy="27" rx="3.2" ry="10.5" fill="' + (a % 2 ? RED : '#e67e22') + '" transform="rotate(' + (a * 36) + ' 30 43)"/>';
+      body += '<circle cx="30" cy="43" r="6" fill="' + GLD + '"/>';
+    } else {
+      body += '<path d="M29 63V24" stroke="' + GRN + '" stroke-width="4.2" stroke-linecap="round"/>' +
+        '<ellipse cx="20" cy="36" rx="9" ry="3.8" fill="' + GRN + '" transform="rotate(-28 20 36)"/>' +
+        '<ellipse cx="40" cy="30" rx="9" ry="3.8" fill="' + GRN + '" transform="rotate(25 40 30)"/>' +
+        '<ellipse cx="41" cy="47" rx="9" ry="3.8" fill="' + GRN + '" transform="rotate(20 41 47)"/>' +
+        '<ellipse cx="20" cy="52" rx="8" ry="3.5" fill="' + GRN + '" transform="rotate(-22 20 52)"/>';
+    }
+  } else {
+    /* Seasons (all match each other) */
+    const si = k - 38;
+    body += corner('☀', GLD);
+    if (si === 0) {
+      /* Spring: cherry blossom + sprout */
+      body += '<path d="M30 62V43" stroke="' + GRN + '" stroke-width="3.2" stroke-linecap="round"/>';
+      for (let a = 0; a < 5; a++) body += '<ellipse cx="30" cy="26" rx="5.2" ry="8.5" fill="#e85d87" transform="rotate(' + (a * 72) + ' 30 37)"/>';
+      body += '<circle cx="30" cy="37" r="4.5" fill="#ffd166"/>';
+    } else if (si === 1) {
+      /* Summer: radiant sun */
+      for (let a = 0; a < 12; a++) body += '<line x1="30" y1="19" x2="30" y2="25" stroke="' + GLD + '" stroke-width="3.2" stroke-linecap="round" transform="rotate(' + (a * 30) + ' 30 42)"/>';
+      body += '<circle cx="30" cy="42" r="12" fill="#e67e22"/><circle cx="30" cy="42" r="7" fill="#ffd166"/>';
+    } else if (si === 2) {
+      /* Autumn: maple leaf */
+      body += '<path d="M30 19l5 12 12-4-5 11 9 6-13 4 2 9-10-4-10 4 2-9-13-4 9-6-5-11 12 4Z" fill="#d35400"/>' +
+        '<path d="M30 46v17" stroke="#8d3600" stroke-width="3" stroke-linecap="round"/>';
+    } else {
+      /* Winter: crisp snowflake */
+      for (let a = 0; a < 6; a++) body += '<g stroke="' + BLU + '" stroke-width="2.8" stroke-linecap="round" transform="rotate(' + (a * 60) + ' 30 42)"><line x1="30" y1="22" x2="30" y2="42"/><line x1="25" y1="28" x2="30" y2="33"/><line x1="35" y1="28" x2="30" y2="33"/></g>';
+      body += '<circle cx="30" cy="42" r="4" fill="#3d7fd6"/>';
+    }
+  }
+  return '<svg viewBox="0 0 60 76" aria-hidden="true">' + body + '</svg>';
+});
+
+/* === 3 classic 144-tile layouts (half-tile coordinates: each tile occupies [x,x+2) x [y,y+2)) === */
+function makeLayouts() {
+  const pushRect = (out, xs, ys, z) => { for (const y of ys) for (const x of xs) out.push([x, y, z]); };
+  const rng = (a, b) => { const r = []; for (let v = a; v <= b; v += 2) r.push(v); return r; };
+
+  /* 1. Tortuga (classic 144-tile pyramid: 87 + 36 + 16 + 4 + 1) */
+  const tortuga = [];
+  pushRect(tortuga, rng(2, 24), [0, 6, 8, 14], 0);
+  pushRect(tortuga, rng(4, 22), [4, 10], 0);
+  pushRect(tortuga, rng(6, 20), [2, 12], 0);
+  tortuga.push([0, 7, 0], [26, 7, 0], [28, 7, 0]);
+  pushRect(tortuga, rng(8, 18), rng(2, 12), 1);
+  pushRect(tortuga, rng(10, 16), rng(4, 10), 2);
+  pushRect(tortuga, [12, 14], [6, 8], 3);
+  tortuga.push([13, 7, 4]);
+
+  /* 2. Torre (portrait-friendly stepped pagoda: 72 + 42 + 20 + 8 + 2 = 144) */
+  const torre = [];
+  pushRect(torre, rng(0, 14), rng(0, 16), 0);
+  pushRect(torre, rng(2, 12), rng(2, 14), 1);
+  pushRect(torre, rng(4, 10), rng(4, 12), 2);
+  pushRect(torre, [6, 8], [5, 7, 9, 11], 3);
+  torre.push([7, 6, 4], [7, 10, 4]);
+
+  /* 3. Puente (twin towers + bridge: 84 + 36 + 18 + 6 = 144) */
+  const puente = [];
+  pushRect(puente, rng(0, 26), rng(0, 10), 0);
+  pushRect(puente, rng(2, 8), rng(2, 8), 1);
+  pushRect(puente, rng(18, 24), rng(2, 8), 1);
+  pushRect(puente, [12, 14], [4, 6], 1);
+  pushRect(puente, [4, 6], rng(2, 8), 2);
+  pushRect(puente, [20, 22], rng(2, 8), 2);
+  puente.push([13, 4, 2], [13, 6, 2]);
+  puente.push([5, 3, 3], [5, 5, 3], [5, 7, 3], [21, 3, 3], [21, 5, 3], [21, 7, 3]);
+
+  return {
+    tortuga: {name: 'Tortuga', slots: tortuga},
+    torre: {name: 'Torre', slots: torre},
+    puente: {name: 'Puente', slots: puente}
+  };
+}
+const LAYOUTS = makeLayouts();
+
+/* === Rules & geometry === */
+function isFreeAt(slots, alive, i) {
+  const [x, y, z] = slots[i];
+  let left = false, right = false;
+  for (let j = 0; j < slots.length; j++) {
+    if (j === i || !alive[j]) continue;
+    const [bx, by, bz] = slots[j];
+    if (bz > z && Math.abs(x - bx) < 2 && Math.abs(y - by) < 2) return false;
+    if (bz === z && Math.abs(y - by) < 2) {
+      if (bx === x - 2) left = true;
+      else if (bx === x + 2) right = true;
+      if (left && right) return false;
+    }
+  }
+  return true;
+}
+
+function buildDeckPairs() {
+  /* 72 pairs covering all 144 tiles */
+  const pairs = [];
+  for (let k = 0; k < 34; k++) pairs.push([k, k], [k, k]);
+  const fl = [34, 35, 36, 37].sort(() => Math.random() - .5);
+  const se = [38, 39, 40, 41].sort(() => Math.random() - .5);
+  pairs.push([fl[0], fl[1]], [fl[2], fl[3]], [se[0], se[1]], [se[2], se[3]]);
+  for (let i = pairs.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pairs[i], pairs[j]] = [pairs[j], pairs[i]];
+  }
+  return pairs;
+}
+
+/* Guaranteed-solvable reverse-peel deal: peels 2 free slots at a time and assigns a matching pair */
+function generateDeal(slots, activeIndices, existingKinds) {
+  const n = activeIndices.length;
+  /* pair up existingKinds (or full 72 pairs for a fresh game) */
+  let pairs;
+  if (!existingKinds) {
+    pairs = buildDeckPairs();
+  } else {
+    const byG = new Map();
+    for (const k of existingKinds) {
+      const g = matchGroup(k);
+      if (!byG.has(g)) byG.set(g, []);
+      byG.get(g).push(k);
+    }
+    pairs = [];
+    for (const arr of byG.values()) {
+      for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+      for (let i = 0; i < arr.length; i += 2) pairs.push([arr[i], arr[i + 1]]);
+    }
+    for (let i = pairs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pairs[i], pairs[j]] = [pairs[j], pairs[i]]; }
+  }
+
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const alive = Array(slots.length).fill(0);
+    for (const i of activeIndices) alive[i] = 1;
+    const assigned = new Map();
+    let ok = true;
+    for (let p = 0; p < pairs.length; p++) {
+      const free = [];
+      for (const i of activeIndices) if (alive[i] && isFreeAt(slots, alive, i)) free.push(i);
+      if (free.length < 2) { ok = false; break; }
+      /* weight slightly toward higher layers so tall stacks peel evenly */
+      const pickWeighted = arr => {
+        let tot = 0;
+        for (const idx of arr) tot += 1 + slots[idx][2] * 1.1;
+        let r = Math.random() * tot;
+        for (let k = 0; k < arr.length; k++) if ((r -= (1 + slots[arr[k]][2] * 1.1)) <= 0) return k;
+        return arr.length - 1;
+      };
+      const ia = pickWeighted(free), a = free.splice(ia, 1)[0];
+      const ib = pickWeighted(free), b = free[ib];
+      alive[a] = 0; alive[b] = 0;
+      assigned.set(a, pairs[p][0]);
+      assigned.set(b, pairs[p][1]);
+    }
+    if (ok) return assigned;
+  }
+
+  /* Fallback (rare mid-game odd locked shape): place at least one guaranteed free pair first */
+  const alive = Array(slots.length).fill(0);
+  for (const i of activeIndices) alive[i] = 1;
+  const free = activeIndices.filter(i => isFreeAt(slots, alive, i));
+  const rest = activeIndices.filter(i => !free.includes(i));
+  const order = [...free.sort(() => Math.random() - .5), ...rest.sort(() => Math.random() - .5)];
+  const flat = pairs.flat();
+  const assigned = new Map();
+  order.forEach((slotIdx, k) => assigned.set(slotIdx, flat[k]));
+  return assigned;
+}
+
+/* === State & audio === */
+let S = null, sel = -1, hist = [], stats = {}, sound = true, dimLocked = true, ac = null, hintTimer = 0;
+const fmt = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+const openOverlay = () => $('ovNew').classList.contains('on') || $('ovWin').classList.contains('on') || $('ovDead').classList.contains('on');
+
+function save() {
+  try {
+    localStorage.setItem('mahjong', JSON.stringify(S));
+    localStorage.setItem('mahjong-stats', JSON.stringify(stats));
+    localStorage.setItem('mahjong-opts', JSON.stringify({sound, dimLocked}));
+  } catch (e) {}
+}
+
+function ensureAudio() {
+  if (!sound) return null;
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {}
+  return ac;
+}
+function playClack(freq = 680, vol = 0.14) {
+  const ctx = ensureAudio(); if (!ctx) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(freq, t);
+  o.frequency.exponentialRampToValueAtTime(freq * 0.45, t + 0.055);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+  o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.08);
+}
+function playMatch() {
+  playClack(740, 0.14);
+  setTimeout(() => playClack(1040, 0.12), 45);
+}
+
+/* === Board operations === */
+function freeMask() {
+  const slots = LAYOUTS[S.lay].slots;
+  return S.alive.map((a, i) => a && isFreeAt(slots, S.alive, i) ? 1 : 0);
+}
+function findFreePairs(free) {
+  const byG = new Map(), out = [];
+  for (let i = 0; i < S.tiles.length; i++) {
+    if (!free[i]) continue;
+    const g = matchGroup(S.tiles[i]);
+    if (!byG.has(g)) byG.set(g, []);
+    byG.get(g).push(i);
+  }
+  for (const arr of byG.values()) {
+    for (let a = 0; a < arr.length; a++)
+      for (let b = a + 1; b < arr.length; b++) out.push([arr[a], arr[b]]);
+  }
+  return out;
+}
+
+function newGame(lay, replayTiles) {
+  const L = LAYOUTS[lay] ? lay : 'tortuga';
+  const slots = LAYOUTS[L].slots;
+  let tiles;
+  if (replayTiles && replayTiles.length === slots.length) {
+    tiles = replayTiles.slice();
+  } else {
+    const idxs = slots.map((_, i) => i);
+    const assigned = generateDeal(slots, idxs, null);
+    tiles = idxs.map(i => assigned.get(i));
+  }
+  S = {lay: L, tiles, deal: tiles.slice(), alive: tiles.map(() => 1), time: 0, shuffles: 0, started: 0, won: 0};
+  sel = -1; hist = [];
+  clearHint();
+  $('ovNew').classList.remove('on');
+  $('ovDead').classList.remove('on');
+  $('ovWin').classList.remove('on');
+  buildAndLayout();
+  save();
+}
+
+function doShuffle() {
+  if (!S || S.won) return;
+  const slots = LAYOUTS[S.lay].slots;
+  const active = [];
+  const kinds = [];
+  S.alive.forEach((a, i) => { if (a) { active.push(i); kinds.push(S.tiles[i]); } });
+  if (active.length < 2) return;
+  hist.push({type: 'shuf', tiles: S.tiles.slice(), shuffles: S.shuffles});
+  if (hist.length > 200) hist.shift();
+  const assigned = generateDeal(slots, active, kinds);
+  for (const i of active) S.tiles[i] = assigned.get(i);
+  S.shuffles++;
+  S.started = 1;
+  sel = -1;
+  clearHint();
+  $('ovDead').classList.remove('on');
+  playClack(520, 0.14);
+  buildAndLayout();
+  toast('Fichas mezcladas');
+  save();
+}
+
+function undo() {
+  if (!hist.length || !S || S.won) return;
+  const last = hist.pop();
+  if (last.type === 'pair') {
+    S.alive[last.a] = 1; S.alive[last.b] = 1;
+  } else if (last.type === 'shuf') {
+    S.tiles = last.tiles; S.shuffles = last.shuffles;
+  }
+  sel = -1;
+  clearHint();
+  $('ovDead').classList.remove('on');
+  playClack(480, 0.11);
+  buildAndLayout();
+  save();
+}
+
+function clearHint() {
+  if (hintTimer) { clearTimeout(hintTimer); hintTimer = 0; }
+  board.querySelectorAll('.hint').forEach(e => e.classList.remove('hint'));
+}
+function toast(msg) {
+  wrap.querySelectorAll('.toast').forEach(e => e.remove());
+  const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg;
+  d.addEventListener('animationend', () => d.remove());
+  wrap.append(d);
+}
+function showHint() {
+  if (!S || S.won || openOverlay()) return;
+  clearHint();
+  const pairs = findFreePairs(freeMask());
+  if (!pairs.length) { toast('No hay parejas libres'); return; }
+  /* prefer a pair containing higher-layer tiles */
+  const slots = LAYOUTS[S.lay].slots;
+  pairs.sort((p, q) => (slots[q[0]][2] + slots[q[1]][2]) - (slots[p[0]][2] + slots[p[1]][2]));
+  const [a, b] = pairs[0];
+  for (const i of [a, b]) {
+    const el = board.querySelector('.tile[data-i="' + i + '"]');
+    if (el) el.classList.add('hint');
+  }
+  hintTimer = setTimeout(clearHint, 2000);
+}
+
+function tapTile(i) {
+  if (!S || S.won || openOverlay() || !S.alive[i]) return;
+  const free = freeMask();
+  const el = board.querySelector('.tile[data-i="' + i + '"]');
+  if (!free[i]) {
+    playClack(260, 0.08);
+    if (el) { el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); setTimeout(() => el.classList.remove('no'), 300); }
+    return;
+  }
+  clearHint();
+  if (sel === i) { sel = -1; updateStates(); return; }
+  if (sel < 0) { sel = i; playClack(640, 0.1); updateStates(); return; }
+  if (matchGroup(S.tiles[sel]) === matchGroup(S.tiles[i])) {
+    const a = sel, b = i;
+    sel = -1;
+    S.alive[a] = 0; S.alive[b] = 0; S.started = 1;
+    hist.push({type: 'pair', a, b});
+    if (hist.length > 200) hist.shift();
+    playMatch();
+    /* animate removal; immediately update free states so fast players never wait */
+    const snapS = S;
+    const ea = board.querySelector('.tile[data-i="' + a + '"]');
+    const eb = board.querySelector('.tile[data-i="' + b + '"]');
+    if (ea) { ea.classList.remove('sel'); ea.classList.add('pop'); }
+    if (eb) eb.classList.add('pop');
+    updateStates();
+    setTimeout(() => {
+      if (ea) ea.remove();
+      if (eb) eb.remove();
+      if (S === snapS) checkEnd();
+    }, 180);
+    save();
+  } else {
+    /* smooth switch of selection to the newly tapped free tile */
+    sel = i;
+    playClack(600, 0.09);
+    updateStates();
+  }
+}
+
+function checkEnd() {
+  if (!S || S.won) return;
+  const rem = S.alive.reduce((a, v) => a + v, 0);
+  if (rem === 0) {
+    S.won = 1;
+    const st = stats[S.lay] || (stats[S.lay] = {w: 0, bt: 0});
+    st.w++;
+    const isBest = !st.bt || S.time < st.bt;
+    if (isBest) st.bt = S.time;
+    save();
+    playClack(880, 0.14); setTimeout(() => playClack(1175, 0.14), 90); setTimeout(() => playClack(1568, 0.13), 180);
+    $('winTxt').textContent = LAYOUTS[S.lay].name + ' completado en ' + fmt(S.time) +
+      (S.shuffles ? ' (' + S.shuffles + (S.shuffles === 1 ? ' mezcla)' : ' mezclas)') : ' sin mezclas') +
+      (isBest && st.w > 1 ? ' · ¡mejor tiempo!' : st.bt && !isBest ? ' · mejor: ' + fmt(st.bt) : '');
+    $('ovWin').classList.add('on');
+    return;
+  }
+  const pairs = findFreePairs(freeMask());
+  if (pairs.length === 0) {
+    $('deadUndo').disabled = !hist.length;
+    $('ovDead').classList.add('on');
+  }
+}
+
+/* === Responsive layout & DOM rendering === */
+function computeMetrics() {
+  const slots = LAYOUTS[S.lay].slots;
+  let maxX = 0, maxY = 0, maxZ = 0;
+  for (const [x, y, z] of slots) { maxX = Math.max(maxX, x + 2); maxY = Math.max(maxY, y + 2); maxZ = Math.max(maxZ, z); }
+  const cols = maxX / 2, rows = maxY / 2;
+  const W = board.clientWidth, H = board.clientHeight;
+  if (!W || !H) return null;
+  const padX = Math.max(8, Math.min(18, Math.floor(W * 0.025)));
+  const padTop = Math.max(8, Math.min(16, Math.floor(H * 0.022)));
+  const padBot = 38; /* keeps bottom selection pill clear of tiles */
+  /* reserve room for 3D extrusion depth on layers 0..maxZ */
+  const ratio = W < 540 && cols >= 14 ? 1.42 : 1.28;
+  const dFrac = 0.095;
+  const availW = W - 2 * padX, availH = H - padTop - padBot;
+  const twByW = availW / (cols + (maxZ + 1) * dFrac);
+  const twByH = availH / (rows * ratio + (maxZ + 1) * dFrac * ratio);
+  const tw = Math.max(20, Math.floor(Math.min(twByW, twByH)));
+  const th = Math.round(tw * ratio);
+  const dx = Math.max(2, Math.round(tw * dFrac));
+  const dy = Math.max(2, Math.round(th * dFrac));
+  const gridW = cols * tw + (maxZ + 1) * dx;
+  const gridH = rows * th + (maxZ + 1) * dy;
+  const ox = Math.floor((W - gridW) / 2) + maxZ * dx;
+  const oy = padTop + Math.floor((availH - gridH) / 2) + maxZ * dy;
+  board.style.setProperty('--tw', tw + 'px');
+  board.style.setProperty('--th', th + 'px');
+  board.style.setProperty('--dx', dx + 'px');
+  board.style.setProperty('--dy', dy + 'px');
+  return {tw, th, dx, dy, ox, oy};
+}
+
+function buildAndLayout() {
+  if (!S) return;
+  const m = computeMetrics();
+  if (!m) return;
+  const slots = LAYOUTS[S.lay].slots;
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < slots.length; i++) {
+    if (!S.alive[i]) continue;
+    const [x, y, z] = slots[i], k = S.tiles[i];
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tile z' + Math.min(4, z);
+    b.dataset.i = i;
+    b.style.left = (m.ox + (x / 2) * m.tw - z * m.dx) + 'px';
+    b.style.top = (m.oy + (y / 2) * m.th - z * m.dy) + 'px';
+    b.style.zIndex = z * 1000 + y * 30 + x;
+    b.innerHTML = SVG_CACHE[k];
+    b.setAttribute('aria-label', tileName(k));
+    frag.append(b);
+  }
+  board.innerHTML = '';
+  board.append(frag);
+  updateStates();
+}
+
+function reposition() {
+  if (!S) return;
+  const m = computeMetrics();
+  if (!m) return;
+  const slots = LAYOUTS[S.lay].slots;
+  for (const el of board.children) {
+    if (el.classList.contains('pop')) continue;
+    const i = +el.dataset.i;
+    const [x, y, z] = slots[i];
+    el.style.left = (m.ox + (x / 2) * m.tw - z * m.dx) + 'px';
+    el.style.top = (m.oy + (y / 2) * m.th - z * m.dy) + 'px';
+  }
+}
+
+function updateStates() {
+  if (!S) return;
+  const free = freeMask();
+  const pairs = findFreePairs(free);
+  let rem = 0;
+  for (const a of S.alive) rem += a;
+  for (const el of board.children) {
+    if (el.classList.contains('pop')) continue;
+    const i = +el.dataset.i;
+    const isF = !!free[i];
+    el.classList.toggle('free', isF);
+    el.classList.toggle('locked', !isF);
+    el.classList.toggle('sel', i === sel);
+  }
+  if (sel >= 0 && S.alive[sel]) {
+    selBar.innerHTML = SVG_CACHE[S.tiles[sel]] + '<span>' + tileName(S.tiles[sel]) + '</span>';
+    selBar.classList.add('on');
+  } else {
+    selBar.classList.remove('on');
+  }
+  $('modeTag').textContent = LAYOUTS[S.lay].name;
+  $('left').textContent = rem;
+  $('pairs').textContent = pairs.length;
+  $('time').textContent = fmt(S.time);
+  $('undo').disabled = !hist.length || !!S.won;
+  $('shuffle').disabled = rem < 2 || !!S.won;
+  $('shuffle').classList.toggle('pulse', rem > 0 && pairs.length === 0 && !S.won);
+}
+
+/* === Events === */
+board.addEventListener('click', e => {
+  const t = e.target.closest('.tile');
+  if (t) tapTile(+t.dataset.i);
+  else if (sel >= 0) { sel = -1; updateStates(); }
+});
+
+function showNewMenu() {
+  const parts = [];
+  for (const key of ['tortuga', 'torre', 'puente']) {
+    const st = stats[key];
+    if (st && st.w) parts.push(LAYOUTS[key].name + ': ' + st.w + (st.w === 1 ? ' victoria' : ' victorias') + (st.bt ? ' · ' + fmt(st.bt) : ''));
+  }
+  $('statsLine').textContent = parts.join('  |  ');
+  $('replayBoard').hidden = !S || !S.started;
+  $('cancelNew').hidden = !S || !!S.won;
+  $('ovWin').classList.remove('on');
+  $('ovDead').classList.remove('on');
+  $('ovNew').classList.add('on');
+}
+
+$('newBtn').addEventListener('click', showNewMenu);
+$('winNew').addEventListener('click', showNewMenu);
+$('deadNew').addEventListener('click', showNewMenu);
+$('deadShuffle').addEventListener('click', doShuffle);
+$('deadUndo').addEventListener('click', undo);
+$('cancelNew').addEventListener('click', () => $('ovNew').classList.remove('on'));
+$('replayBoard').addEventListener('click', () => { if (S && S.deal) newGame(S.lay, S.deal); });
+$('ovNew').addEventListener('click', e => {
+  const b = e.target.closest('[data-lay]');
+  if (b) newGame(b.dataset.lay);
+});
+$('undo').addEventListener('click', undo);
+$('hint').addEventListener('click', showHint);
+$('shuffle').addEventListener('click', doShuffle);
+$('snd').addEventListener('click', () => {
+  sound = !sound;
+  $('snd').textContent = 'Sonido: ' + (sound ? 'sí' : 'no');
+  if (sound) playClack(700, 0.12);
+  save();
+});
+$('dimOpt').addEventListener('change', e => {
+  dimLocked = e.target.checked;
+  board.classList.toggle('dim', dimLocked);
+  save();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if ($('ovNew').classList.contains('on') && S && !S.won) $('ovNew').classList.remove('on');
+    else if (sel >= 0) { sel = -1; updateStates(); }
+    return;
+  }
+  if (!S || openOverlay()) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'z') { e.preventDefault(); undo(); }
+  else if (k === 'p' || k === 'h') { e.preventDefault(); showHint(); }
+  else if (k === 'm') { e.preventDefault(); doShuffle(); }
+  else if (k === 'n') { e.preventDefault(); showNewMenu(); }
+});
+
+setInterval(() => {
+  if (!S || !S.started || S.won || document.hidden || openOverlay()) return;
+  S.time++;
+  $('time').textContent = fmt(S.time);
+  if (S.time % 5 === 0) save();
+}, 1000);
+
+const ro = new ResizeObserver(reposition);
+ro.observe(board);
+
+/* === Persistence & startup === */
+const validState = d => d && LAYOUTS[d.lay] && Array.isArray(d.tiles) && d.tiles.length === 144 &&
+  Array.isArray(d.alive) && d.alive.length === 144 && Array.isArray(d.deal) && d.deal.length === 144;
+
+function start(d) {
+  let saved = null;
+  try {
+    stats = JSON.parse(localStorage.getItem('mahjong-stats')) || {};
+    const opts = JSON.parse(localStorage.getItem('mahjong-opts'));
+    if (opts) {
+      if (typeof opts.sound === 'boolean') sound = opts.sound;
+      if (typeof opts.dimLocked === 'boolean') dimLocked = opts.dimLocked;
+    }
+    saved = JSON.parse(localStorage.getItem('mahjong'));
+  } catch (e) {}
+  $('snd').textContent = 'Sonido: ' + (sound ? 'sí' : 'no');
+  $('dimOpt').checked = dimLocked;
+  board.classList.toggle('dim', dimLocked);
+  const g = validState(d) ? d : validState(saved) ? saved : null;
+  if (g && !g.won) {
+    S = g;
+    buildAndLayout();
+    checkEnd();
+  } else {
+    const defLay = g ? g.lay : (window.innerWidth < 560 ? 'torre' : 'tortuga');
+    newGame(defLay);
+  }
+}
+
+window.claude?.hot?.snapshot(() => S);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
